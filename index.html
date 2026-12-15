@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Requirements Engineering · From a user need to test evidence</title>
+<meta name="description" content="Learn to write testable requirements, explore a bidirectional traceability matrix and plan acceptance testing with a worked election example.">
+<link rel="stylesheet" href="style.css">
+<script defer src="guide.js"></script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to lessons</a>
+<header><nav><a href="#top"><b>↳ Requirements Lab</b></a><a href="#matrix">Traceability</a><a href="#acceptance">UAT</a><a href="templates.md" download>Templates ↓</a><a href="https://github.com/masiarek/requirements-guide">GitHub ↗</a></nav></header>
+<main id="main">
+<div id="top"><div class="hero">
+<div><small>FIELD GUIDE &nbsp; / &nbsp; SOFTWARE ENGINEERING</small>
+<h1>From a user need<br>to test evidence</h1>
+<p>Learn to write a functional specification a developer can implement, an AI agent can follow and a reviewer can challenge.</p>
+<a class="button" href="#write">Start lesson 1 →</a></div>
+<aside><small>THE FIVE-BALLOT PUZZLE</small>
+<h2>Five cast. Five counted.<br>Wrong winner?</h2>
+<div class="ballots"><span>K92</span><span>P21</span><span>M08</span><span>Z44</span><span>F32</span></div>
+<div class="ballots"><strong>B17</strong><span>P21</span><span>M08</span><span>Z44</span><span>F32</span></div>
+<p>The second row replaces one cast ballot with a challenged ballot. Which requirement would catch it?</p>
+<a href="#example">Work it out →</a></aside>
+</div></div>
+<div class="grid">
+<nav class="toc" aria-label="Lessons"><small>ON THIS PAGE</small>
+<a href="#write">01 &nbsp; Write a requirement</a>
+<a href="#example">02 &nbsp; Derive the answer</a>
+<a href="#matrix">03 &nbsp; Explore the RTM</a>
+<a href="#lifecycle">04 &nbsp; Plan development</a>
+<a href="#testing">05 &nbsp; Design tests</a>
+<a href="#acceptance">06 &nbsp; Manage acceptance</a>
+<a href="#agents">07 &nbsp; Work with AI</a>
+<a href="#practice">08 &nbsp; Try it yourself</a>
+<a href="#resources">Further reading</a></nav>
+<article>
+<section id="write"><small>01 / REQUIREMENTS</small><h2>Make the promise testable</h2>
+<p>A functional specification document (FSD) describes what a system must do under stated conditions. Start with someone who needs an outcome. Ask what they could observe if the system failed.</p>
+<blockquote>As an independent observer, I want to check the tally against the published cast records so I can detect a missing or substituted ballot.</blockquote>
+<p>That user story explains the need. “Verify results securely” leaves the developer guessing. Split the promise into individual rules with stable identifiers.</p>
+<h3>Worked requirement · SEC-003.1</h3>
+<p>Given an authenticated final record, the verifier shall recompute each score aggregate using each cast ballot exactly once and excluding every other ballot.</p>
+<ul><li><b>Rationale.</b> Matching counts can hide substitutions.</li><li><b>Acceptance criterion.</b> A reported score aggregate that differs from the recomputed aggregate yields REJECTED.</li><li><b>Boundary.</b> A separate rule must cover runoff preferences. Another must establish which ballots were actually cast.</li></ul>
+<p>SEC-003.1 is a teaching example derived from <a href="https://masiarek.github.io/star-secure-spec/FSD.html#sec-003">STAR Secure SEC-003</a>. The course uses synthetic data. No election system is being certified here.</p>
+<details><summary>What belongs in the FSD?</summary>
+<p>Record goals, scope, exclusions, actors, terminology, inputs and limits, state transitions, outputs, exceptions and acceptance criteria. Give quality targets measurable conditions. For example, specify the response-time percentile, workload and test environment. Keep protocol and language choices in design decisions unless a genuine constraint mandates them.</p>
+<p>Use one obligation per ID. Define “shall” as mandatory, “should” as recommended and “may” as optional. Retire obsolete IDs without reusing them. Separate criticality (impact of failure) from priority (when to deliver).</p></details>
+</section>
+<section id="example"><small>02 / EXPECTED RESULTS</small><h2>Calculate the answer first</h2>
+<p>In this simplified STAR contest each voter scores three candidates from 0 to 5. The top two totals advance. In the runoff each cast ballot favors whichever finalist it scored higher. Equal scores favor neither.</p>
+<table><caption>Synthetic test data · identical rows grouped</caption><thead><tr><th>Attempts</th><th>State</th><th>Ash</th><th>Birch</th><th>Cedar</th></tr></thead><tbody>
+<tr><td>K92</td><td>Cast</td><td>5</td><td>0</td><td>0</td></tr>
+<tr><td>P21, M08</td><td>Cast</td><td>5</td><td>4</td><td>1</td></tr>
+<tr><td>Z44, F32</td><td>Cast</td><td>0</td><td>5</td><td>2</td></tr>
+<tr><td>B17</td><td>Challenged</td><td>0</td><td>5</td><td>0</td></tr>
+<tr><td>J60</td><td>Abandoned</td><td>5</td><td>5</td><td>5</td></tr>
+</tbody></table>
+<p><b>Predict.</b> Who wins? What if only the runoff calculation replaces K92 with B17?</p>
+<details><summary>Reveal the calculation and the missing requirement</summary>
+<p>Ash scores 5 + 10 + 0 = 15. Birch scores 0 + 8 + 10 = 18. Cedar scores 0 + 2 + 4 = 6. K92, P21 and M08 prefer Ash. Z44 and F32 prefer Birch.</p>
+<div class="bar"><span>Honest runoff</span><b>Ash 3</b><i>Birch 2</i></div>
+<div class="bar reverse"><span>Substituted</span><b>Ash 2</b><i>Birch 3</i></div>
+<p>All three score totals can still match. Require the verifier to recompute each runoff aggregate from the same authenticated cast set. The substituted report must be rejected. If the published cast labels themselves change, independent evidence is needed to challenge those labels.</p></details>
+<p>Preserve the <a href="https://github.com/masiarek/star-secure-spec/blob/main/data/ballots.csv">input data</a>, derivation and <a href="https://github.com/masiarek/star-secure-spec/blob/main/data/expected.json">expected results</a> separately from actual output. Ask another reviewer to recompute them before implementation.</p></section>
+<section id="matrix"><small>03 / TRACEABILITY</small><h2>Follow a requirement in both directions</h2>
+<p>A requirements traceability matrix (RTM) links requirements to tests and evidence. Select SEC-003 to see its tests. Then select AT-03b to find the requirement that justifies it.</p>
+<div id="filters" hidden><label>Requirement <select id="req"><option value="">All requirements</option></select></label>
+<label>Test case <select id="test"><option value="">All tests</option></select></label>
+<button id="reset">Reset</button></div>
+<p id="result" role="status"></p>
+<table id="rtm"><caption>Example subset · all tests unexecuted</caption>
+<thead><tr><th>Requirement</th><th>Test</th><th>Input or change</th><th>Expected outcome</th></tr></thead>
+<tbody>
+<tr><td>SEC-002</td><td>AT-02</td><td>Receipt for B17</td><td>Match, challenged, no tally claim</td></tr>
+<tr><td>SEC-003</td><td>AT-03</td><td>Honest record with complete valid evidence</td><td>Verified, Ash wins 3–2</td></tr>
+<tr><td>SEC-003</td><td>AT-03a</td><td>Substitute in both rounds</td><td>Reject score and runoff mismatches</td></tr>
+<tr><td>SEC-003</td><td>AT-03b</td><td>Runoff substitution only</td><td>Reject runoff mismatch</td></tr>
+<tr><td>SEC-003</td><td>AT-03c</td><td>Alter winner</td><td>Reject inconsistent result</td></tr>
+<tr><td>SEC-018</td><td>AT-18</td><td>Swap dispositions</td><td>Reject with contradictory evidence, incomplete if required evidence is missing</td></tr>
+</tbody></table>
+<p>All three requirements shown have a test. Zero of the six test cases have been executed here. <b>Coverage of the specification and evidence of correctness are different measures.</b></p>
+<details><summary>How do I maintain a full RTM?</summary>
+<p>Store each requirement once. Store each relationship once as a pair of IDs and a relationship type. Generate forward and reverse views. Many tests can cover one requirement, and one test can cover several requirements.</p>
+<p>Link each run to the test revision, dataset, configuration, build, actual output, verdict and evidence. When a requirement changes, follow the links to identify tests, designs, modules and approvals needing review. Keep old results with their original versions.</p>
+<p>Check for missing IDs, orphan tests, incomplete expected results and critical requirements without evidence. Include unmapped requirements in the denominator when calculating coverage.</p></details>
+</section>
+<section id="lifecycle"><small>04 / SDLC AND STLC</small><h2>Plan testing alongside development</h2>
+<p>The software development life cycle (SDLC) covers the product from discovery through retirement. The software testing life cycle (STLC) follows each change from early analysis through test closure. Repeat these activities for each increment.</p>
+<table><thead><tr><th>Development</th><th>Testing work</th><th>Decision before proceeding</th></tr></thead><tbody>
+<tr><td>Discover needs</td><td>Identify risks and users</td><td>Agree on scope and owners</td></tr>
+<tr><td>Specify behavior</td><td>Draft criteria and RTM</td><td>Resolve ambiguous outcomes</td></tr>
+<tr><td>Design</td><td>Plan levels, environments, data and independent answers</td><td>Review feasibility and risks</td></tr>
+<tr><td>Implement</td><td>Automate unit and integration checks</td><td>Review changes and results</td></tr>
+<tr><td>Validate</td><td>Run system and user tests, investigate defects, retest</td><td>Document gaps and remaining risks</td></tr>
+<tr><td>Release and maintain</td><td>Archive evidence, rerun affected tests after changes</td><td>Approve, defer or withdraw acceptance</td></tr>
+</tbody></table>
+<p>Track requirement approval, design review, implementation, test readiness, execution, independent verification and acceptance separately. A perfectly valid combination is “approved requirement, implemented feature, failed test, acceptance pending.”</p>
+</section>
+<section id="testing"><small>05 / TEST DESIGN</small><h2>Test the rule at several levels</h2>
+<p>Define abbreviations in the project glossary. Here FUT means functional unit testing, SIT means system integration testing and UAT means user acceptance testing.</p>
+<ul><li><b>FUT.</b> Check one comparison function. Scores 5 and 4 favor Ash, 4 and 5 favor Birch, and 5 and 5 favor neither.</li>
+<li><b>SIT.</b> Check that the record reader and tally component agree on which ballots are cast.</li>
+<li><b>System and end-to-end.</b> Follow a synthetic election from setup through independent verification.</li>
+<li><b>UAT.</b> Ask an observer to identify a disputed outcome and explain whether certification may proceed.</li>
+<li><b>Regression.</b> Retain the disputed case and repeat it after relevant changes.</li></ul>
+<p>Add tests for accessibility, recovery, performance, interoperability and security where the risks demand them. Property-based tests explore general rules such as invariance under ballot reordering. Formal analysis can examine properties under explicit assumptions.</p>
+<h3>Example acceptance test · AT-03b</h3>
+<pre>Given five authenticated cast ballots
+  and correct score totals of 15, 18 and 6
+When the runoff report counts B17 instead of K92
+Then the verifier rejects the report
+  and identifies a runoff aggregate mismatch.</pre>
+<p>Pair the rejection with AT-03. A verifier that rejects everything must fail the honest case. Record actual results only after running the test.</p></section>
+<section id="acceptance"><small>06 / UAT</small><h2>Who can accept the result?</h2>
+<p>A passing unit test cannot tell you whether an observer understands a receipt. Give representative users a realistic task without coaching them toward the answer.</p>
+<blockquote>“Your receipt matches B17. Find out whether it counted and whether this screen tells you who won.”</blockquote>
+<p>Expected observation — the user identifies B17 as challenged and excluded, and recognizes that receipt matching alone cannot establish the winner. Record misunderstandings as findings.</p>
+<details><summary>Build a nine-part acceptance plan</summary>
+<ol><li><b>Strategy.</b> Select audiences, workflows and risk priorities.</li><li><b>Objectives.</b> Define what each participant should accomplish.</li><li><b>Contractual aspects.</b> Identify applicable obligations and responsible authorities.</li><li><b>Plan.</b> Schedule users, environments, accessible materials and data.</li><li><b>Criteria.</b> Agree on observable pass conditions and blockers before testing.</li><li><b>Execution.</b> Record outcomes, observations and defects against the tested version.</li><li><b>Completion.</b> Summarize unresolved risks and record a dated decision.</li><li><b>Monitoring.</b> Track blocked tasks, retesting and regressions.</li><li><b>Responsibilities.</b> Identify authors, independent reviewers and acceptance authority.</li></ol></details>
+<p>For high-consequence work, document independent assurance, who may accept residual risks and what changes invalidate approval. UAT alone cannot establish cryptographic security.</p></section>
+<section id="agents"><small>07 / PROGRAMMERS AND AI AGENTS</small><h2>Give every contributor the same contract</h2>
+<p>Keep requirements, scenarios, architecture decisions and evidence in version control. Use an AGENTS.md file for working instructions. Link to the authoritative requirement wherever possible.</p>
+<pre>Review SEC-003 against AT-03 and AT-03b.
+Read the glossary and the synthetic inputs.
+Derive the expected results independently.
+List assumptions and uncovered failure cases.
+Preserve existing IDs and approved outcomes.
+Report changes, checks run and remaining gaps.</pre>
+<h3>Review a change together</h3>
+<ol><li>A product owner records the need, scope, impact and decision authority.</li><li>A developer or agent identifies affected requirements, design decisions, tests and datasets.</li><li>A separate reviewer checks the reasoning and derives expected results without seeing the implementation output.</li><li>Review the pull request and record the decision. Reopen affected approvals after material changes.</li></ol>
+<p>Record important technical choices in an architecture decision record (ADR) with alternatives, consequences and a reason to revisit. Two agents agreeing does not substitute for qualified independent review.</p></section>
+<section id="practice"><small>08 / PRACTICE</small><h2>Try a different domain</h2>
+<p>A library asks for “reliable renewals.” A book may be renewed once for 14 days beyond its due date if nobody has reserved it. Write one user story, a requirement for reserved books and two tests. Which state must remain unchanged on refusal?</p>
+<details><summary>Compare your answer with one possible solution</summary>
+<p><b>US-01.</b> As a waiting reader, I want my reservation respected so that another renewal cannot delay access.</p>
+<p><b>FR-01.</b> When a loan has an active reservation at the renewal decision, the system shall refuse renewal without changing the due date or renewal count.</p>
+<p><b>TC-01 → FR-01.</b> Reserved, zero previous renewals, due June 10. Expect refusal, due June 10, count zero.</p>
+<p><b>TC-02 → FR-02.</b> Unreserved, zero previous renewals, otherwise eligible, due June 10. Expect success, due June 24, count one. This positive case needs a separate success requirement. Write FR-02 before declaring the matrix complete.</p>
+<p>Next ask what happens when a reservation arrives during renewal. Record the answer as a decision before automating that boundary case.</p></details>
+<p><a class="button" href="templates.md" download>Download the Markdown workbook ↓</a></p>
+<a href="https://github.com/masiarek/requirements-guide/blob/main/templates.md">Read the templates on GitHub</a></section>
+<section id="resources"><h2>Further reading</h2><ul>
+<li><a href="https://www.nasa.gov/reference/appendix-c-how-to-write-a-good-requirement/">NASA · How to Write a Good Requirement</a></li>
+<li><a href="https://swehb.nasa.gov/spaces/SWEHBVB/pages/32604549/SWE-072%2B-%2BBidirectional%2BTraceability%2BBetween%2BSoftware%2BTest%2BProcedures%2Band%2BSoftware%2BRequirements">NASA · Bidirectional traceability</a></li>
+<li><a href="https://csrc.nist.gov/Projects/ssdf">NIST · Secure Software Development Framework</a></li>
+<li><a href="https://masiarek.github.io/star-secure-spec/">STAR Secure · Research specification and example data</a></li></ul>
+<p>For deeper study, explore ISO/IEC/IEEE 29148 for requirements engineering, 12207 for lifecycle processes and 29119 for software testing. This course illustrates practices and claims no certification.</p><a href="#top">Back to the beginning ↑</a></section>
+</article></div></main></body></html>
